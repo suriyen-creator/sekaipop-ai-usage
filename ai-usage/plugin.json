@@ -1,0 +1,99 @@
+{
+    "id": "ai-usage",
+    "name": "AI Usage",
+    "version": "1.3.0",
+    "api": 1,
+    "description": "Plan limits of each AI (Claude, Codex, Gemini via agy): percent used per window, and when it resets.",
+    "icon": "monitoring",
+    "bar": {
+        "label": "AI usage",
+        "icon": "monitoring"
+    },
+    "settings": {
+        "showClaude": true,
+        "showCodex": true,
+        "showAgy": true,
+        "barMinutes": 5,
+        "openSeconds": 60,
+        "claudeCacheMinutes": 5,
+        "barShows": "max",
+        "popupSize": 100,
+        "widgetSize": 100
+    },
+    "settingsInfo": {
+        "showClaude": {
+            "label": "Claude",
+            "description": "Plan usage from Anthropic, with Claude Code's login (needs the network).",
+            "group": "Providers"
+        },
+        "showCodex": {
+            "label": "Codex",
+            "description": "Read from Codex's own logs; updates when Codex is used.",
+            "group": "Providers"
+        },
+        "barMinutes": {
+            "label": "Bar alone checks every",
+            "min": 1,
+            "max": 30,
+            "unit": "minutes",
+            "group": "Refresh"
+        },
+        "openSeconds": {
+            "label": "Popup / widget checks every",
+            "min": 15,
+            "max": 600,
+            "step": 15,
+            "unit": "seconds",
+            "group": "Refresh"
+        },
+        "claudeCacheMinutes": {
+            "label": "Ask Anthropic at most every",
+            "description": "Answers are cached in between; their endpoint rate-limits.",
+            "min": 1,
+            "max": 30,
+            "unit": "minutes",
+            "group": "Refresh"
+        },
+        "barShows": {
+            "label": "Bar number",
+            "choices": [
+                {
+                    "value": "max",
+                    "label": "Highest window"
+                },
+                {
+                    "value": "short",
+                    "label": "5 h window"
+                }
+            ],
+            "group": "Look"
+        },
+        "showAgy": {
+            "label": "Gemini (agy)",
+            "description": "Quota agy hands its status line; updates while agy is open.",
+            "group": "Providers"
+        },
+        "popupSize": {
+            "label": "Popup size",
+            "min": 70,
+            "max": 160,
+            "step": 5,
+            "unit": "%",
+            "group": "Look"
+        },
+        "widgetSize": {
+            "label": "Widget size",
+            "description": "Or Ctrl + scroll on the widget.",
+            "min": 60,
+            "max": 200,
+            "step": 5,
+            "unit": "%",
+            "group": "Look"
+        }
+    },
+    "groups": [
+        "Providers",
+        "Refresh",
+        "Look"
+    ]
+}
