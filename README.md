@@ -8,7 +8,11 @@ It has three parts:
 - **Popup** (click the entry): per provider a section tab, a judgement stamp (CHILL, STEADY, BUSY, HEAVY or MAXED), and one slanted gauge per window.
 - **Desktop widget**: the same list as a card.
 
-![popup](docs/popup.png)
+<p align="center"><img src="docs/desktop.png" alt="Bar entry, popup and desktop widget" width="300"></p>
+
+| Bar entry | Popup | Desktop widget |
+|:---:|:---:|:---:|
+| <img src="docs/bar.png" alt="Bar entry" width="230"> | <img src="docs/popup.png" alt="Popup" width="260"> | <img src="docs/widget.png" alt="Desktop widget" width="260"> |
 
 It is lightweight: one small Python script (standard library only) runs every few minutes, and only while the bar entry, popup or widget is shown.
 
