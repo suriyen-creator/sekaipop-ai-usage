@@ -3,8 +3,8 @@ import Quickshell.Io
 
 // One fetch shared by the bar entry on every monitor, the popup and the desktop widget.
 // Runs usage.py (one short python process) only while something shows it: slowly while it
-// is the bar alone, faster while the popup or the widget is up. Claude's network answer is
-// cached by usage.py itself, so a fast pace never means more requests to Anthropic.
+// is the bar alone, faster while the popup or the widget is up. The network answers
+// (Claude, Codex) are cached by usage.py itself, so a fast pace never means more requests.
 QtObject {
     id: root
 
@@ -78,7 +78,7 @@ QtObject {
         return d > 0 ? d + "d " + h + "h" : h > 0 ? h + "h " + m + "m" : m + "m"
     }
     function untilText(t) { return t ? "RESETS " + root.span(t - Date.now() / 1000).toUpperCase() : "" }
-    // Only says something when the numbers are old (Codex updates only when it runs).
+    // Only says something when the numbers are old (a provider that could not be asked just now).
     function ageText(t) {
         if (!t)
             return ""

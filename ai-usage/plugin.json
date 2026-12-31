@@ -28,7 +28,7 @@
         },
         "showCodex": {
             "label": "Codex",
-            "description": "Read from Codex's own logs; updates when Codex is used.",
+            "description": "Current limits, asked from the installed Codex CLI (needs the network).",
             "group": "Providers"
         },
         "barMinutes": {

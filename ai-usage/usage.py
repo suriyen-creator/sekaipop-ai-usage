@@ -3,8 +3,11 @@
 
   usage.py [--no-claude] [--no-codex] [--no-agy] [--claude-ttl SECONDS]
 
-Codex:  read from Codex's own session logs (~/.codex/sessions/**.jsonl): the newest
-        `rate_limits` it recorded. No network. Updates only when Codex is used.
+Codex:  the account's current limits, asked from the installed Codex CLI (`codex app-server`,
+        account/rateLimits/read), so use on the web or another machine counts too. Codex does
+        the network request with its own login; this script never reads the token. Cached in
+        ~/.cache/sekaipop-ai-usage/codex.json for 60 seconds. If that fails, the newest of the
+        cached answer and the last `rate_limits` in ~/.codex/sessions/**.jsonl.
 Claude: the plan usage Claude Code's /usage shows, from api.anthropic.com/api/oauth/usage
         with the login Claude Code keeps in ~/.claude/.credentials.json. The token is only
         sent to Anthropic and never written anywhere. The answer is cached in
@@ -19,7 +22,9 @@ Output: {"providers": [{"id", "name", "short", "plan", "ok", "error", "updated",
 """
 import json
 import os
+import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -27,6 +32,7 @@ import urllib.request
 HOME = os.path.expanduser("~")
 CACHE_DIR = os.path.join(os.environ.get("XDG_CACHE_HOME", os.path.join(HOME, ".cache")), "sekaipop-ai-usage")
 NOW = time.time()
+CODEX_TTL = 60
 
 
 def window_label(minutes):
@@ -90,31 +96,88 @@ def last_rate_limits(path, chunk=262144):
     return None
 
 
-def codex():
-    p = {"id": "codex", "name": "Codex", "short": "CX", "plan": "", "ok": False, "error": "", "updated": None, "windows": []}
-    root = os.path.join(HOME, ".codex", "sessions")
-    if not os.path.isdir(root):
-        p["error"] = "no ~/.codex/sessions"
-        return p
-    for f in newest_codex_files(root):
+def codex_fetch(timeout=10):
+    """The account's current limits, over the Codex CLI's app-server (JSON lines on stdio)."""
+    proc = subprocess.Popen(["codex", "app-server"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                            stderr=subprocess.DEVNULL, cwd=HOME)
+    killer = threading.Timer(timeout, proc.kill)
+    killer.start()
+
+    def send(msg):
+        proc.stdin.write(json.dumps(msg).encode("utf-8") + b"\n")
+        proc.stdin.flush()
+
+    try:
+        send({"id": 1, "method": "initialize",
+              "params": {"clientInfo": {"name": "sekaipop-ai-usage", "version": "1"}}})
+        for line in proc.stdout:
+            msg = json.loads(line.decode("utf-8"))
+            if msg.get("id") not in (1, 2):
+                continue
+            if "error" in msg:
+                raise RuntimeError((msg["error"] or {}).get("message") or "codex app-server error")
+            if msg["id"] == 1:
+                send({"method": "initialized"})
+                send({"id": 2, "method": "account/rateLimits/read"})
+                continue
+            rl = msg["result"]["rateLimits"]
+            windows = []
+            for key in ("primary", "secondary"):
+                w = rl.get(key)
+                if isinstance(w, dict):
+                    windows.append({"label": window_label(w.get("windowDurationMins")),
+                                    "pct": w.get("usedPercent"), "resets": w.get("resetsAt")})
+            if not windows:
+                raise RuntimeError("Codex reported no limits")
+            return {"plan": rl.get("planType") or "", "windows": windows, "updated": int(NOW)}
+        raise RuntimeError("no answer from codex app-server")
+    finally:
+        killer.cancel()
+        proc.kill()
+        proc.wait()
+
+
+def codex_from_logs():
+    for f in newest_codex_files(os.path.join(HOME, ".codex", "sessions")):
         rl = last_rate_limits(f)
         if not rl:
             continue
-        p["ok"] = True
-        p["updated"] = int(os.path.getmtime(f))
-        p["plan"] = rl.get("plan_type") or ""
-        for key in ("primary", "secondary"):
-            w = rl.get(key)
-            if not isinstance(w, dict):
-                continue
-            resets = w.get("resets_at")
-            pct = w.get("used_percent")
-            # The log is from the last time Codex ran: a window that has reset since is empty.
-            if isinstance(resets, (int, float)) and resets <= NOW:
-                pct, resets = 0, None
-            p["windows"].append({"label": window_label(w.get("window_minutes")), "pct": pct, "resets": resets})
+        windows = [{"label": window_label(w.get("window_minutes")), "pct": w.get("used_percent"),
+                    "resets": w.get("resets_at")}
+                   for w in (rl.get("primary"), rl.get("secondary")) if isinstance(w, dict)]
+        return {"plan": rl.get("plan_type") or "", "windows": windows, "updated": int(os.path.getmtime(f))}
+    return None
+
+
+def codex():
+    p = {"id": "codex", "name": "Codex", "short": "CX", "plan": "", "ok": False, "error": "", "updated": None, "windows": []}
+    cache = os.path.join(CACHE_DIR, "codex.json")
+    got = None
+    try:
+        with open(cache) as fh:
+            got = json.load(fh)
+    except (OSError, ValueError):
+        pass
+    if not got or NOW - got.get("updated", 0) >= CODEX_TTL:
+        try:
+            got = codex_fetch()
+            os.makedirs(CACHE_DIR, exist_ok=True)
+            tmp = cache + ".tmp"
+            with open(tmp, "w") as fh:
+                json.dump(got, fh)
+            os.replace(tmp, cache)
+        except Exception as e:  # not installed, signed out, network down, older Codex...
+            p["error"] = "Codex CLI not found" if isinstance(e, FileNotFoundError) else str(e)[:80] or type(e).__name__
+            # Keep showing the last good numbers, marked stale by their `updated`.
+            old = [g for g in (got, codex_from_logs()) if g]
+            got = max(old, key=lambda g: g.get("updated", 0)) if old else None
+    if not got:
         return p
-    p["error"] = "no usage in recent Codex sessions"
+    for w in got["windows"]:
+        # Saved numbers may be old: a window that has reset since is empty.
+        if isinstance(w["resets"], (int, float)) and w["resets"] <= NOW:
+            w["pct"], w["resets"] = 0, None
+    p.update(plan=got["plan"], windows=got["windows"], updated=got["updated"], ok=True)
     return p
 
 

@@ -21,7 +21,7 @@ It is lightweight: one small Python script (standard library only) runs every fe
 | Provider | Source | Network |
 |---|---|---|
 | Claude | The plan usage Claude Code's `/usage` shows (`api.anthropic.com/api/oauth/usage`), with the login Claude Code keeps in `~/.claude/.credentials.json`. The token is sent only to Anthropic and never written anywhere. Answers are cached (5 min by default) because the endpoint rate-limits. | yes |
-| Codex | The newest `rate_limits` in Codex's own session logs (`~/.codex/sessions`). These update only when Codex is used, and a window that has reset since shows 0. | no |
+| Codex | The account's current limits, asked from the installed Codex CLI (`codex app-server`), so use on the web or another machine counts too. Codex makes the request with its own login; the plugin never reads the token. Answers are cached for 60 s. If Codex cannot answer, the plugin shows the last numbers it has: its cached answer or the newest `rate_limits` in `~/.codex/sessions`. | yes |
 | Gemini | The quota that [agy](https://antigravity.google) passes to its status-line command. `agy-statusline.sh` saves it with your email removed. It updates while agy is open. | no |
 
 Each provider can be turned off in the plugin's settings.
